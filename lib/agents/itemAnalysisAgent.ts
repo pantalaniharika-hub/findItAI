@@ -1,5 +1,11 @@
+import { AI_CONFIG, type ItemCategory } from '@/lib/config/constants';
 import { callGeminiStructured, generateGeminiEmbedding } from '@/lib/gemini/client';
-import { executeAgentRun, ItemAnalysisOutputSchema } from '@/lib/agents/types';
+import {
+  executeAgentRun,
+  type ItemAnalysisOutput,
+  ItemAnalysisOutputSchema,
+  type VisionOutput,
+} from '@/lib/agents/types';
 
 export const ITEM_ANALYSIS_SYSTEM_PROMPT = `You are the Item Analysis Agent for FindIt AI.
 Merge the user's text report with the Vision Agent's visual observations (if present) into one normalized, search-ready canonical representation.
@@ -9,7 +15,23 @@ Return STRICT JSON:
 - distinguishing_features: concise list of observable identifying attributes (never invent missing details)
 - canonical_description: one clean, objective paragraph combining type, color, material, brand, condition, and visible traits suitable for semantic embedding.`;
 
-function extractFallbackKeywords(title, description, category) {
+export interface ItemAnalysisInput {
+  itemId: string;
+  type: 'lost' | 'found';
+  title: string;
+  description: string;
+  category: ItemCategory;
+  locationText: string;
+  visionOutput: VisionOutput | null;
+}
+
+export interface ItemAnalysisResult extends ItemAnalysisOutput {
+  embedding: number[] | null;
+  fallbackUsed: boolean;
+  textOnly: boolean;
+}
+
+function extractFallbackKeywords(title: string, description: string, category: string): string[] {
   const words = `${title} ${description} ${category}`
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
@@ -18,7 +40,11 @@ function extractFallbackKeywords(title, description, category) {
   return [...new Set(words)].slice(0, 12);
 }
 
-export async function runItemAnalysisAgent(input) {
+/**
+ * Item Analysis Agent: normalizes user text and visual observations into a canonical description,
+ * searchable keywords, and 768-d pgvector embedding (with safe text fallback on AI error).
+ */
+export async function runItemAnalysisAgent(input: ItemAnalysisInput): Promise<ItemAnalysisResult> {
   return executeAgentRun({
     agentName: 'Item Analysis Agent',
     itemId: input.itemId,
@@ -29,7 +55,7 @@ export async function runItemAnalysisAgent(input) {
     },
     retries: 1,
     task: async () => {
-      let analysis;
+      let analysis: ItemAnalysisOutput;
       let fallbackUsed = false;
 
       try {
@@ -45,6 +71,7 @@ export async function runItemAnalysisAgent(input) {
           }),
           schema: ItemAnalysisOutputSchema,
           temperature: 0.15,
+          maxOutputTokens: AI_CONFIG.compactMaxOutputTokens,
         });
       } catch {
         fallbackUsed = true;
@@ -56,7 +83,7 @@ export async function runItemAnalysisAgent(input) {
         };
       }
 
-      let embedding = null;
+      let embedding: number[] | null = null;
       try {
         const embeddingText = `${analysis.normalized_category} | ${input.title} | ${analysis.canonical_description} | Keywords: ${analysis.keywords.join(', ')}`;
         embedding = await generateGeminiEmbedding(embeddingText);

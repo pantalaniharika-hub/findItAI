@@ -1,5 +1,6 @@
+import { AI_CONFIG } from '@/lib/config/constants';
 import { callGeminiStructured, fetchImageAsBase64 } from '@/lib/gemini/client';
-import { executeAgentRun, VisionOutputSchema } from '@/lib/agents/types';
+import { executeAgentRun, type VisionOutput, VisionOutputSchema } from '@/lib/agents/types';
 
 export const VISION_SYSTEM_PROMPT = `You are the Vision Agent for FindIt AI (a campus & public-space lost-and-found detective).
 Inspect the provided item image carefully and return STRICT JSON matching the required schema:
@@ -15,7 +16,18 @@ Inspect the provided item image carefully and return STRICT JSON matching the re
 
 CRITICAL RULE: Never invent, guess, or hallucinate details you cannot directly observe in the image.`;
 
-export async function runVisionAgent(input) {
+export interface VisionAgentInput {
+  itemId: string;
+  imageUrl?: string | null;
+  titleHint: string;
+  categoryHint: string;
+}
+
+/**
+ * Vision Agent: extracts observable visual traits from an item image using Gemini Multimodal,
+ * or records a fast text-only skip run when no image is present.
+ */
+export async function runVisionAgent(input: VisionAgentInput): Promise<VisionOutput | null> {
   if (!input.imageUrl) {
     await executeAgentRun({
       agentName: 'Vision Agent',
@@ -35,7 +47,7 @@ export async function runVisionAgent(input) {
     return null;
   }
 
-  return executeAgentRun({
+  return executeAgentRun<VisionOutput>({
     agentName: 'Vision Agent',
     itemId: input.itemId,
     inputSummary: {
@@ -45,7 +57,7 @@ export async function runVisionAgent(input) {
     },
     retries: 1,
     task: async () => {
-      const inlineImage = await fetchImageAsBase64(input.imageUrl);
+      const inlineImage = await fetchImageAsBase64(input.imageUrl ?? '');
       if (!inlineImage) {
         throw new Error('Unable to download uploaded item image for Gemini Vision analysis.');
       }
@@ -55,6 +67,7 @@ export async function runVisionAgent(input) {
         schema: VisionOutputSchema,
         images: [inlineImage],
         temperature: 0.1,
+        maxOutputTokens: AI_CONFIG.compactMaxOutputTokens,
       });
     },
   });
