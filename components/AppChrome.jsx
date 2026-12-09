@@ -108,28 +108,6 @@ export function AppChrome({ children }) {
         router.push('/login');
         router.refresh();
     };
-    if (isPublicPage) {
-        return (<div className="flex min-h-screen flex-col bg-surface-canvas text-ink-primary">
-        <header className="sticky top-0 z-40 border-b border-line-subtle bg-surface-card/90 backdrop-blur-md">
-          <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-            <BrandLogo href={userEmail ? '/dashboard' : '/'}/>
-            <div className="flex items-center gap-3">
-              <ThemeToggle />
-              <Link href={userEmail ? '/dashboard' : '/login'} className="inline-flex h-10 items-center rounded-control bg-brand-primary px-4 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-primaryHover">
-                {userEmail ? 'Open Dashboard' : 'Get Started'}
-              </Link>
-            </div>
-          </div>
-        </header>
-        <main className="flex-1">{children}</main>
-        <footer className="border-t border-line-subtle bg-surface-card py-8">
-          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-xs text-ink-muted sm:flex-row sm:px-6 lg:px-8">
-            <p>© {new Date().getFullYear()} FindIt AI — Lost Items. Found Connections.</p>
-            <p>Supabase PostgreSQL + pgvector · Google Gemini · Resend</p>
-          </div>
-        </footer>
-      </div>);
-    }
     const navLinks = [
         { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
         { href: '/report/lost', label: 'Report Lost', icon: FilePlus2 },
@@ -138,6 +116,53 @@ export function AppChrome({ children }) {
         { href: '/notifications', label: 'Notifications', icon: Bell, badge: unreadCount },
         ...(role === 'admin' ? [{ href: '/admin', label: 'Admin', icon: Shield }] : []),
     ];
+    if (isPublicPage) {
+        const publicNavLinks = [
+            { href: '/', label: 'Home' },
+            { href: '/#how-it-works', label: 'How It Works' },
+            { href: '/#agents', label: 'AI Agents' },
+            { href: '/report/lost', label: 'Report Lost' },
+            { href: '/report/found', label: 'Report Found' },
+        ];
+        return (<div className="flex min-h-screen flex-col bg-surface-canvas text-ink-primary">
+        <header className="sticky top-0 z-40 border-b border-line-subtle bg-surface-card/90 backdrop-blur-md">
+          <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+            <BrandLogo href={userEmail ? '/dashboard' : '/'}/>
+
+            <nav aria-label="Public top navigation" className="hidden items-center gap-1 md:flex">
+              {publicNavLinks.map((item) => (<Link key={item.href} href={item.href} className={cn('rounded-control px-3 py-2 text-sm font-medium transition-colors', pathname === item.href
+                    ? 'bg-brand-primary/10 text-brand-primary'
+                    : 'text-ink-secondary hover:bg-surface-muted hover:text-ink-primary')}>
+                  {item.label}
+                </Link>))}
+            </nav>
+
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <ThemeToggle />
+              {!userEmail && (<Link href="/login" className="hidden h-10 items-center rounded-control border border-line-subtle bg-surface-card px-4 text-sm font-medium text-ink-primary transition hover:bg-surface-muted sm:inline-flex">
+                  Sign In
+                </Link>)}
+              <Link href={userEmail ? '/dashboard' : '/login'} className="inline-flex h-10 items-center rounded-control bg-brand-primary px-4 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-primaryHover">
+                {userEmail ? 'Open Dashboard' : 'Get Started'}
+              </Link>
+            </div>
+          </div>
+
+          <nav aria-label="Mobile quick navigation" className="flex items-center gap-1 overflow-x-auto border-t border-line-subtle px-4 py-2 md:hidden">
+            {publicNavLinks.map((item) => (<Link key={item.href} href={item.href} className="shrink-0 rounded-control px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-surface-muted hover:text-ink-primary">
+                {item.label}
+              </Link>))}
+          </nav>
+        </header>
+        <main className="flex-1">{children}</main>
+        <footer className="border-t border-line-subtle bg-surface-card py-8">
+          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-xs text-ink-muted sm:flex-row sm:px-6 lg:px-8">
+            <p>© {new Date().getFullYear()} FindIt AI — Lost Items. Found Connections.</p>
+            <p>Supabase PostgreSQL + pgvector · Google Gemini · Next.js</p>
+          </div>
+        </footer>
+      </div>);
+    }
     const initials = (userName || userEmail || 'U').slice(0, 2).toUpperCase();
     return (<div className="flex min-h-screen bg-surface-canvas text-ink-primary">
       {/* Desktop Left Sidebar */}
@@ -184,9 +209,20 @@ export function AppChrome({ children }) {
           <div className="md:hidden">
             <BrandLogo href="/dashboard"/>
           </div>
-          <div className="hidden text-sm font-medium text-ink-muted md:block">
-            FindIt AI Detective Workspace
+          <div className="hidden text-sm font-medium text-ink-muted md:block lg:hidden">
+            FindIt AI Workspace
           </div>
+          <nav aria-label="Workspace top navigation" className="hidden items-center gap-1 lg:flex">
+            {navLinks.map((item) => {
+            const active = pathname === item.href ||
+                (item.href !== '/dashboard' && pathname.startsWith(item.href));
+            return (<Link key={item.href} href={item.href} className={cn('rounded-control px-3 py-1.5 text-sm font-medium transition-colors', active
+                    ? 'bg-brand-primary/10 text-brand-primary'
+                    : 'text-ink-secondary hover:bg-surface-muted hover:text-ink-primary')}>
+                  {item.label}
+                </Link>);
+        })}
+          </nav>
 
           <div className="flex items-center gap-3">
             <ThemeToggle />

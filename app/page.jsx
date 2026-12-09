@@ -98,7 +98,7 @@ export default function LandingPage() {
       </section>
 
       {/* 3-Step How It Works */}
-      <section className="border-y border-line-subtle bg-surface-card py-20">
+      <section id="how-it-works" className="scroll-mt-20 border-y border-line-subtle bg-surface-card py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
             <p className="text-xs font-semibold uppercase tracking-wider text-brand-primary">
@@ -122,7 +122,7 @@ export default function LandingPage() {
       </section>
 
       {/* Six AI Agents */}
-      <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8">
+      <section id="agents" className="scroll-mt-20 mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-semibold uppercase tracking-wider text-brand-accent">
             Multi-Agent Architecture
