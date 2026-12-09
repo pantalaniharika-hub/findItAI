@@ -124,11 +124,11 @@ export default function ReportLostPage() {
       </div>
 
       {/* 3-Step Progress Indicator */}
-      <nav aria-label="Progress" className="grid grid-cols-3 gap-3">
+      <nav aria-label="Progress" className="grid grid-cols-3 gap-2 sm:gap-3">
         {STEPS.map((s) => {
             const done = s.id < step;
             const active = s.id === step;
-            return (<button key={s.id} type="button" onClick={() => s.id <= step && setStep(s.id)} className={cn('flex items-center gap-2.5 rounded-control border p-3 text-left transition', active
+            return (<button key={s.id} type="button" onClick={() => s.id <= step && setStep(s.id)} className={cn('flex min-w-0 items-center gap-2 rounded-control border p-2.5 text-left transition sm:gap-2.5 sm:p-3', active
                     ? 'border-brand-primary bg-surface-card shadow-soft'
                     : done
                         ? 'border-status-success/40 bg-surface-card'
@@ -140,7 +140,7 @@ export default function ReportLostPage() {
                         : 'bg-surface-muted text-ink-muted')}>
                 {done ? <Check className="h-3.5 w-3.5"/> : s.id}
               </span>
-              <span className="text-xs font-semibold text-ink-primary">{s.label}</span>
+              <span className="truncate text-xs font-semibold text-ink-primary">{s.label}</span>
             </button>);
         })}
       </nav>

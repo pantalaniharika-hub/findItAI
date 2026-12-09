@@ -405,7 +405,7 @@ export default function HandoverPage() {
             >
               <input
                 aria-label="One-time QR handover code"
-                className="saas-input max-w-xs font-mono text-xs uppercase"
+                className="saas-input w-full font-mono text-xs uppercase sm:max-w-xs"
                 placeholder="FINDIT-QR-XXXXXXXXXXXX"
                 value={qrInput}
                 onChange={(e) => setQrInput(e.target.value)}

@@ -210,7 +210,7 @@ export default function AdminPage() {
                   aria-label="Manual status override"
                   value={m.status}
                   onChange={(e) => handleOverride(m.id, e.target.value)}
-                  className="saas-input w-48 py-1.5 text-xs"
+                  className="saas-input w-full py-1.5 text-xs sm:w-48"
                 >
                   <option value="candidate">candidate</option>
                   <option value="verifying">verifying</option>

@@ -83,7 +83,11 @@ export default function NotificationsPage() {
           <span>{error}</span>
         </Card>)}
 
-      {loading ? (<Skeleton className="h-48 w-full"/>) : items.length === 0 && !error ? (<EmptyState icon={Bell} title="You're all caught up" description="Notifications appear here whenever a match, verification update, or handover event occurs."/>) : (<div className="space-y-3">
+      {loading ? (<div className="space-y-3">
+          <Skeleton className="h-24 w-full"/>
+          <Skeleton className="h-24 w-full"/>
+          <Skeleton className="h-24 w-full"/>
+        </div>) : items.length === 0 && !error ? (<EmptyState icon={Bell} title="You're all caught up" description="Notifications appear here whenever a match, verification update, or handover event occurs."/>) : (<div className="space-y-3">
           {items.map((n) => (<Card key={n.id} className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
               <div>
                 <div className="flex flex-wrap items-center gap-2">

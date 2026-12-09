@@ -126,6 +126,9 @@ export function AppChrome({ children }) {
             { href: '/#agents', label: 'AI Agents' },
         ];
         return (<div className="flex min-h-screen flex-col bg-surface-canvas text-ink-primary">
+        <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-brand-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white">
+          Skip to main content
+        </a>
         <header className="sticky top-0 z-40 border-b border-line-subtle bg-surface-card/90 backdrop-blur-md">
           <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <BrandLogo href="/"/>
@@ -158,7 +161,7 @@ export function AppChrome({ children }) {
             </Link>
           </nav>
         </header>
-        <main className="flex-1">{children}</main>
+        <main id="main-content" className="flex-1">{children}</main>
         <footer className="border-t border-line-subtle bg-surface-card py-8">
           <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-xs text-ink-muted sm:flex-row sm:px-6 lg:px-8">
             <p>© {new Date().getFullYear()} FindIt AI — Lost Items. Found Connections.</p>
@@ -171,6 +174,9 @@ export function AppChrome({ children }) {
     // 2. After Sign-In Top Navbar on public landing page (`/`) when authenticated
     if (isPublicPage && userEmail) {
         return (<div className="flex min-h-screen flex-col bg-surface-canvas text-ink-primary">
+        <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-brand-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white">
+          Skip to main content
+        </a>
         <header className="sticky top-0 z-40 border-b border-line-subtle bg-surface-card/90 backdrop-blur-md">
           <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <BrandLogo href="/dashboard"/>
@@ -220,7 +226,7 @@ export function AppChrome({ children }) {
               </Link>))}
           </nav>
         </header>
-        <main className="flex-1">{children}</main>
+        <main id="main-content" className="flex-1">{children}</main>
         <footer className="border-t border-line-subtle bg-surface-card py-8">
           <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-xs text-ink-muted sm:flex-row sm:px-6 lg:px-8">
             <p>© {new Date().getFullYear()} FindIt AI — Lost Items. Found Connections.</p>
@@ -314,7 +320,7 @@ export function AppChrome({ children }) {
           </div>
         </header>
 
-        <main className="flex-1">{children}</main>
+        <main id="main-content" className="flex-1">{children}</main>
       </div>
 
       {/* Mobile Bottom Tab Bar */}
