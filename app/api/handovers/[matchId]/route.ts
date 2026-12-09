@@ -16,6 +16,9 @@ interface HandoverMatchItem {
   location_text?: string;
 }
 
+const HANDOVER_COLUMNS =
+  'id, match_id, method, location, scheduled_at, suggested_slots, chat_messages, lost_side_confirmed, found_side_confirmed, contact_shared, status, created_at, updated_at';
+
 /**
  * Loads post-verification handover coordination, unlocked contact profiles,
  * and the owner's one-time QR handover code (hidden from the finder).
@@ -64,7 +67,7 @@ export async function GET(_request: Request, context: { params: Promise<{ matchI
     }
 
     const [{ data: handover }, { data: ownerProf }, { data: finderProf }] = await Promise.all([
-      admin.from('handovers').select('*').eq('match_id', matchId).maybeSingle(),
+      admin.from('handovers').select(HANDOVER_COLUMNS).eq('match_id', matchId).maybeSingle(),
       admin.from('profiles').select('full_name, email').eq('id', lostItem.owner_id).single(),
       admin.from('profiles').select('full_name, email').eq('id', foundItem.owner_id).single(),
     ]);
@@ -128,7 +131,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ match
 
     const { data: handover } = await admin
       .from('handovers')
-      .select('*')
+      .select(HANDOVER_COLUMNS)
       .eq('match_id', matchId)
       .single();
     if (!handover) throw new AppError('Handover proposal not found', 404, 'HANDOVER_NOT_FOUND');
@@ -155,7 +158,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ match
           status: 'scheduled',
         })
         .eq('id', handover.id)
-        .select('*')
+        .select(HANDOVER_COLUMNS)
         .single();
       if (error) throw new AppError(error.message, 500, 'SCHEDULE_UPDATE_FAILED');
 
@@ -193,7 +196,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ match
         .from('handovers')
         .update({ chat_messages: nextMessages })
         .eq('id', handover.id)
-        .select('*')
+        .select(HANDOVER_COLUMNS)
         .single();
       if (error) throw new AppError(error.message, 500, 'CHAT_FAILED');
       return NextResponse.json({ handover: updated });
@@ -226,7 +229,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ match
         .from('handovers')
         .update({ lost_side_confirmed: true, found_side_confirmed: true, status: 'returned' })
         .eq('id', handover.id)
-        .select('*')
+        .select(HANDOVER_COLUMNS)
         .single();
       if (error) throw new AppError(error.message, 500, 'QR_REDEEM_FAILED');
 
@@ -270,7 +273,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ match
         status: bothConfirmed ? 'returned' : handover.status,
       })
       .eq('id', handover.id)
-      .select('*')
+      .select(HANDOVER_COLUMNS)
       .single();
     if (error) throw new AppError(error.message, 500, 'CONFIRM_FAILED');
 
