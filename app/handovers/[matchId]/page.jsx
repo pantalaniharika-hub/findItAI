@@ -1,0 +1,265 @@
+'use client';
+import { useCallback, useEffect, useState } from 'react';
+import { useParams } from 'next/navigation';
+import { CheckCircle2, MapPin, MessageSquare, Send, ShieldCheck } from 'lucide-react';
+import { createClientOrNull } from '@/lib/supabase/client';
+import { Badge, Button, Card, Skeleton, useToast } from '@/components/ui/primitives';
+export default function HandoverPage() {
+    const params = useParams();
+    const { pushToast } = useToast();
+    const [data, setData] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
+    const [method, setMethod] = useState('pickup');
+    const [location, setLocation] = useState('');
+    const [scheduledAt, setScheduledAt] = useState('');
+    const [chatText, setChatText] = useState('');
+    const [busy, setBusy] = useState(false);
+    const load = useCallback(() => {
+        if (!params.matchId)
+            return;
+        fetch(`/api/handovers/${params.matchId}`)
+            .then(async (r) => {
+            if (r.status === 401)
+                throw new Error('UNAUTH');
+            const json = await r.json();
+            if (!r.ok)
+                throw new Error(json.error || 'Failed to load handover');
+            return json;
+        })
+            .then((payload) => {
+            setData(payload);
+            if (payload.handover) {
+                setMethod(payload.handover.method);
+                setLocation(payload.handover.location);
+                if (payload.handover.scheduled_at) {
+                    setScheduledAt(payload.handover.scheduled_at.slice(0, 16));
+                }
+            }
+        })
+            .catch((err) => {
+            if (err.message === 'UNAUTH') {
+                window.location.href = '/login';
+                return;
+            }
+            setError(err instanceof Error ? err.message : 'Unable to load handover.');
+        })
+            .finally(() => setLoading(false));
+    }, [params.matchId]);
+    useEffect(() => {
+        load();
+    }, [load]);
+    useEffect(() => {
+        if (!params.matchId)
+            return;
+        const supabase = createClientOrNull();
+        if (!supabase)
+            return;
+        const channel = supabase
+            .channel(`handover-${params.matchId}-${crypto.randomUUID()}`)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'handovers', filter: `match_id=eq.${params.matchId}` }, () => load())
+            .subscribe();
+        return () => {
+            supabase.removeChannel(channel);
+        };
+    }, [params.matchId, load]);
+    const handleSchedule = async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        try {
+            const res = await fetch(`/api/handovers/${params.matchId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'schedule', method, location, scheduled_at: scheduledAt }),
+            });
+            const json = await res.json();
+            if (!res.ok)
+                throw new Error(json.error || 'Failed to save handover slot');
+            pushToast({ title: 'Handover schedule updated', type: 'success' });
+            load();
+        }
+        catch (err) {
+            pushToast({
+                title: 'Update failed',
+                description: err instanceof Error ? err.message : 'Error',
+                type: 'error',
+            });
+        }
+        finally {
+            setBusy(false);
+        }
+    };
+    const handleSendChat = async (e) => {
+        e.preventDefault();
+        if (!chatText.trim())
+            return;
+        setBusy(true);
+        try {
+            const res = await fetch(`/api/handovers/${params.matchId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'chat', message: chatText }),
+            });
+            const json = await res.json();
+            if (!res.ok)
+                throw new Error(json.error || 'Failed to send message');
+            setChatText('');
+            load();
+        }
+        catch (err) {
+            pushToast({
+                title: 'Message failed',
+                description: err instanceof Error ? err.message : 'Error',
+                type: 'error',
+            });
+        }
+        finally {
+            setBusy(false);
+        }
+    };
+    const handleConfirm = async () => {
+        setBusy(true);
+        try {
+            const res = await fetch(`/api/handovers/${params.matchId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'confirm' }),
+            });
+            const json = await res.json();
+            if (!res.ok)
+                throw new Error(json.error || 'Confirmation failed');
+            pushToast({ title: 'Return confirmed from your side', type: 'success' });
+            load();
+        }
+        catch (err) {
+            pushToast({
+                title: 'Confirmation failed',
+                description: err instanceof Error ? err.message : 'Error',
+                type: 'error',
+            });
+        }
+        finally {
+            setBusy(false);
+        }
+    };
+    if (loading) {
+        return (<div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+        <Skeleton className="h-80 w-full"/>
+      </div>);
+    }
+    if (error || !data || !data.handover) {
+        return (<div className="mx-auto max-w-2xl px-4 py-12">
+        <Card className="p-6 text-center text-sm text-status-error">
+          {error ?? 'Handover record not available.'}
+        </Card>
+      </div>);
+    }
+    const { handover, contacts, match, roleSide } = data;
+    const userConfirmed = roleSide === 'lost' ? handover.lost_side_confirmed : handover.found_side_confirmed;
+    return (<div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
+      <Card className="p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-subtle pb-4">
+          <div>
+            <Badge variant={handover.status === 'returned' ? 'success' : 'accent'}>
+              Status: {handover.status}
+            </Badge>
+            <h1 className="mt-2 text-2xl font-bold text-ink-primary">
+              Handover Coordination · {match.lost_item.title}
+            </h1>
+          </div>
+
+          <Button variant={userConfirmed ? 'outline' : 'primary'} disabled={userConfirmed || busy} onClick={handleConfirm}>
+            <CheckCircle2 className="h-4 w-4"/>
+            {userConfirmed ? 'You Confirmed Return' : 'Confirm Item Returned'}
+          </Button>
+        </div>
+
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="rounded-control border border-status-success/25 bg-status-success/5 p-4 text-xs">
+            <p className="flex items-center gap-1.5 font-semibold text-status-success">
+              <ShieldCheck className="h-4 w-4"/>
+              Verified Contact Details
+            </p>
+            <p className="mt-1.5 text-ink-primary">
+              Owner: {contacts.owner?.full_name} ({contacts.owner?.email})
+            </p>
+            <p className="mt-0.5 text-ink-primary">
+              Finder: {contacts.finder?.full_name} ({contacts.finder?.email})
+            </p>
+          </div>
+
+          <div className="rounded-control border border-line-subtle bg-surface-canvas p-4 text-xs">
+            <p className="font-semibold text-ink-primary">Dual-Side Confirmation</p>
+            <p className="mt-1.5 text-ink-muted">
+              Owner confirmed: {handover.lost_side_confirmed ? 'Yes' : 'Pending'}
+            </p>
+            <p className="mt-0.5 text-ink-muted">
+              Finder confirmed: {handover.found_side_confirmed ? 'Yes' : 'Pending'}
+            </p>
+          </div>
+        </div>
+      </Card>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card className="p-6">
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-ink-primary">
+            <MapPin className="h-4 w-4 text-brand-primary"/>
+            Handover Arrangement
+          </h2>
+          <form onSubmit={handleSchedule} className="mt-4 space-y-4">
+            <div>
+              <label htmlFor="ho-method" className="mb-1.5 block text-xs font-medium text-ink-secondary">
+                Method
+              </label>
+              <select id="ho-method" className="saas-input" value={method} onChange={(e) => setMethod(e.target.value)}>
+                <option value="pickup">Pickup at stated safe location</option>
+                <option value="chat">Coordinate via in-app chat</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="ho-loc" className="mb-1.5 block text-xs font-medium text-ink-secondary">
+                Location
+              </label>
+              <input id="ho-loc" className="saas-input" value={location} onChange={(e) => setLocation(e.target.value)}/>
+            </div>
+            <div>
+              <label htmlFor="ho-time" className="mb-1.5 block text-xs font-medium text-ink-secondary">
+                Time slot
+              </label>
+              <input id="ho-time" type="datetime-local" className="saas-input" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)}/>
+              {handover.suggested_slots?.length > 0 && (<p className="mt-1.5 text-xs text-ink-muted">
+                  Suggested: {handover.suggested_slots.join(' · ')}
+                </p>)}
+            </div>
+            <Button type="submit" loading={busy}>
+              Save Schedule
+            </Button>
+          </form>
+        </Card>
+
+        <Card className="flex flex-col justify-between p-6">
+          <div>
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-ink-primary">
+              <MessageSquare className="h-4 w-4 text-brand-accent"/>
+              Secure In-App Chat
+            </h2>
+            <div className="mt-4 max-h-60 space-y-2 overflow-y-auto rounded-control border border-line-subtle bg-surface-canvas p-3">
+              {handover.chat_messages.length === 0 ? (<p className="text-xs text-ink-muted">No messages yet.</p>) : (handover.chat_messages.map((m) => (<div key={m.id} className="rounded-control bg-brand-primary/10 p-2.5 text-xs">
+                    <span className="font-semibold uppercase text-brand-primary">
+                      {m.senderRole}:{' '}
+                    </span>
+                    <span className="text-ink-primary">{m.text}</span>
+                  </div>)))}
+            </div>
+          </div>
+
+          <form onSubmit={handleSendChat} className="mt-4 flex gap-2">
+            <input className="saas-input" placeholder="Coordinate pickup details..." value={chatText} onChange={(e) => setChatText(e.target.value)}/>
+            <Button type="submit" loading={busy} aria-label="Send message">
+              <Send className="h-4 w-4"/>
+            </Button>
+          </form>
+        </Card>
+      </div>
+    </div>);
+}
