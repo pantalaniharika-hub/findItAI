@@ -1,6 +1,8 @@
 'use client';
 
+import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useParams } from 'next/navigation';
 import {
   Camera,
@@ -13,25 +15,67 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { createClientOrNull } from '@/lib/supabase/client';
-import { QrCodeBox } from '@/components/QrCodeBox';
 import { Badge, Button, Card, Skeleton, useToast } from '@/components/ui/primitives';
 
+const QrCodeBox = dynamic(() => import('@/components/QrCodeBox').then((mod) => mod.QrCodeBox), {
+  ssr: false,
+  loading: () => <Skeleton className="h-44 w-44" />,
+});
+
+interface ContactProfile {
+  full_name: string | null;
+  email: string;
+}
+
+interface HandoverPayload {
+  roleSide: 'lost' | 'found';
+  qrCode: string | null;
+  qrRedeemed: boolean;
+  contacts: {
+    owner: ContactProfile | null;
+    finder: ContactProfile | null;
+  };
+  match: {
+    id: string;
+    status: string;
+    lost_item: { title: string; report_code: string };
+    found_item: { title: string; report_code: string; kept_location: string | null };
+  };
+  handover: {
+    id: string;
+    method: 'pickup' | 'chat';
+    location: string;
+    scheduled_at: string | null;
+    suggested_slots: string[];
+    chat_messages: Array<{ id: string; senderRole: string; text: string; sentAt: string }>;
+    lost_side_confirmed: boolean;
+    found_side_confirmed: boolean;
+    status: string;
+  } | null;
+}
+
+interface BarcodeDetectorCtor {
+  new (options: { formats: string[] }): {
+    detect(image: HTMLVideoElement): Promise<Array<{ rawValue?: string }>>;
+  };
+}
+
 export default function HandoverPage() {
-  const params = useParams();
+  const params = useParams<{ matchId: string }>();
   const { pushToast } = useToast();
 
-  const [data, setData] = useState(null);
+  const [data, setData] = useState<HandoverPayload | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [method, setMethod] = useState('pickup');
+  const [error, setError] = useState<string | null>(null);
+  const [method, setMethod] = useState<'pickup' | 'chat'>('pickup');
   const [location, setLocation] = useState('');
   const [scheduledAt, setScheduledAt] = useState('');
   const [chatText, setChatText] = useState('');
   const [qrInput, setQrInput] = useState('');
   const [scanningCamera, setScanningCamera] = useState(false);
   const [busy, setBusy] = useState(false);
-  const videoRef = useRef(null);
-  const streamRef = useRef(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
     const qrParam = new URLSearchParams(window.location.search).get('qr');
@@ -43,7 +87,7 @@ export default function HandoverPage() {
     fetch(`/api/handovers/${params.matchId}`)
       .then(async (r) => {
         if (r.status === 401) throw new Error('UNAUTH');
-        const json = await r.json();
+        const json = (await r.json()) as HandoverPayload & { error?: string };
         if (!r.ok) throw new Error(json.error || 'Failed to load handover');
         return json;
       })
@@ -58,7 +102,7 @@ export default function HandoverPage() {
         }
       })
       .catch((err) => {
-        if (err.message === 'UNAUTH') {
+        if (err instanceof Error && err.message === 'UNAUTH') {
           window.location.href = '/login';
           return;
         }
@@ -75,6 +119,7 @@ export default function HandoverPage() {
     if (!params.matchId) return;
     const supabase = createClientOrNull();
     if (!supabase) return;
+
     const channel = supabase
       .channel(`handover-${params.matchId}-${crypto.randomUUID()}`)
       .on(
@@ -109,7 +154,7 @@ export default function HandoverPage() {
     setScanningCamera(false);
   };
 
-  const redeemQrCode = async (codeValue) => {
+  const redeemQrCode = async (codeValue: string) => {
     setBusy(true);
     try {
       const res = await fetch(`/api/handovers/${params.matchId}`, {
@@ -117,7 +162,7 @@ export default function HandoverPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'redeem_qr', qrCode: codeValue }),
       });
-      const json = await res.json();
+      const json = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(json.error || 'QR verification failed');
       pushToast({
         title: 'One-time QR verified!',
@@ -138,7 +183,9 @@ export default function HandoverPage() {
   };
 
   const handleStartCameraScan = async () => {
-    if (typeof window === 'undefined' || !('BarcodeDetector' in window) || !navigator.mediaDevices) {
+    const Detector = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor })
+      .BarcodeDetector;
+    if (typeof window === 'undefined' || !Detector || !navigator.mediaDevices) {
       pushToast({
         title: 'Camera QR scanner unavailable in this browser',
         description: 'Enter or paste the FINDIT-QR code from the owner directly below.',
@@ -148,13 +195,15 @@ export default function HandoverPage() {
     }
     try {
       setScanningCamera(true);
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+      });
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
       }
-      const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+      const detector = new Detector({ formats: ['qr_code'] });
       const scanLoop = async () => {
         if (!streamRef.current || !videoRef.current) return;
         try {
@@ -166,7 +215,7 @@ export default function HandoverPage() {
             return;
           }
         } catch {
-          // Ignore single frame detection error
+          // Ignore single frame detection miss
         }
         if (streamRef.current) requestAnimationFrame(scanLoop);
       };
@@ -181,7 +230,7 @@ export default function HandoverPage() {
     }
   };
 
-  const handleSchedule = async (e) => {
+  const handleSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     try {
@@ -195,7 +244,7 @@ export default function HandoverPage() {
           scheduled_at: scheduledAt ? new Date(scheduledAt).toISOString() : undefined,
         }),
       });
-      const json = await res.json();
+      const json = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(json.error || 'Failed to schedule handover');
       pushToast({ title: 'Handover schedule updated', type: 'success' });
       load();
@@ -210,7 +259,7 @@ export default function HandoverPage() {
     }
   };
 
-  const handleSendChat = async (e) => {
+  const handleSendChat = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!chatText.trim()) return;
     setBusy(true);
@@ -220,7 +269,7 @@ export default function HandoverPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'chat', message: chatText }),
       });
-      const json = await res.json();
+      const json = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(json.error || 'Failed to send message');
       setChatText('');
       load();
@@ -243,7 +292,7 @@ export default function HandoverPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'confirm' }),
       });
-      const json = await res.json();
+      const json = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(json.error || 'Confirmation failed');
       pushToast({ title: 'Return confirmed from your side', type: 'success' });
       load();
@@ -277,7 +326,8 @@ export default function HandoverPage() {
   }
 
   const { handover, contacts, match, roleSide, qrCode, qrRedeemed } = data;
-  const userConfirmed = roleSide === 'lost' ? handover.lost_side_confirmed : handover.found_side_confirmed;
+  const userConfirmed =
+    roleSide === 'lost' ? handover.lost_side_confirmed : handover.found_side_confirmed;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
@@ -328,7 +378,6 @@ export default function HandoverPage() {
         </div>
       </Card>
 
-      {/* One-Time QR Handover Verification Card */}
       <Card className="p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-lg font-semibold text-ink-primary">
@@ -405,7 +454,7 @@ export default function HandoverPage() {
             >
               <input
                 aria-label="One-time QR handover code"
-                className="saas-input w-full font-mono text-xs uppercase sm:max-w-xs"
+                className="saas-input max-w-xs font-mono text-xs uppercase"
                 placeholder="FINDIT-QR-XXXXXXXXXXXX"
                 value={qrInput}
                 onChange={(e) => setQrInput(e.target.value)}
@@ -434,21 +483,27 @@ export default function HandoverPage() {
           </h2>
           <form onSubmit={handleSchedule} className="mt-4 space-y-4">
             <div>
-              <label htmlFor="ho-method" className="mb-1.5 block text-xs font-medium text-ink-secondary">
+              <label
+                htmlFor="ho-method"
+                className="mb-1.5 block text-xs font-medium text-ink-secondary"
+              >
                 Method
               </label>
               <select
                 id="ho-method"
                 className="saas-input"
                 value={method}
-                onChange={(e) => setMethod(e.target.value)}
+                onChange={(e) => setMethod(e.target.value as 'pickup' | 'chat')}
               >
                 <option value="pickup">Pickup at stated safe location</option>
                 <option value="chat">Coordinate via in-app chat</option>
               </select>
             </div>
             <div>
-              <label htmlFor="ho-loc" className="mb-1.5 block text-xs font-medium text-ink-secondary">
+              <label
+                htmlFor="ho-loc"
+                className="mb-1.5 block text-xs font-medium text-ink-secondary"
+              >
                 Location
               </label>
               <input
@@ -459,7 +514,10 @@ export default function HandoverPage() {
               />
             </div>
             <div>
-              <label htmlFor="ho-time" className="mb-1.5 block text-xs font-medium text-ink-secondary">
+              <label
+                htmlFor="ho-time"
+                className="mb-1.5 block text-xs font-medium text-ink-secondary"
+              >
                 Time slot
               </label>
               <input

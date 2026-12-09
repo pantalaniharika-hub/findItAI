@@ -1,6 +1,6 @@
 # FindIt AI — The Lost & Found Detective
 
-**Tagline:** *Lost Items. Found Connections.*
+**Tagline:** _Lost Items. Found Connections._
 
 A real, production-oriented Next.js 14+ (App Router, JavaScript) & Supabase application that connects lost-item reports with found-item reports using **Google Gemini multimodal AI**, **Supabase pgvector**, **Row Level Security**, **Supabase Realtime**, and **one-time QR handovers**.
 
@@ -36,7 +36,7 @@ flowchart LR
 ## End-to-End Data Flow
 
 1. **Report Ingestion & Smart Watching:** Users submit a Lost report (with isolated `item_private_details`) or Found report (with required photo). The pipeline runs Vision → Item Analysis → `pgvector` + text-only fallback matching against all open reports (`status IN ('open', 'match_found', 'verifying')`). If no match meets threshold, the report stays `open` under **Smart Watching** and automatically matches future incoming reports.
-2. **Explainable Matching:** Candidate pairs display High/Medium/Low confidence badges, green/amber attribute comparison cards, factor breakdown bars, plain-English AI explanations, and a *"Why not a higher score?"* discrepancy note.
+2. **Explainable Matching:** Candidate pairs display High/Medium/Low confidence badges, green/amber attribute comparison cards, factor breakdown bars, plain-English AI explanations, and a _"Why not a higher score?"_ discrepancy note.
 3. **Private Ownership Verification:** Lost owners answer 3–5 non-leaking questions one at a time. Answers are evaluated semantically server-side, logged in a verification audit trail, and guarded by a **3-attempt limit with a 30-minute temporary lock**.
 4. **One-Time QR Handover:** After verification passes, the owner receives a single-use HMAC-SHA256 `FINDIT-QR-...` QR code (`QrCodeBox`). The item holder scans or enters it at meetup to mark both sides confirmed and close the case as `Returned`.
 
@@ -69,7 +69,7 @@ Every report runs through modular, Zod-validated Node.js agent modules with pers
 - `/dashboard` — Authenticated user profile, stats, and reports list.
 - `/report/lost` & `/report/found` — Multi-step guided reporting with drag-and-drop Supabase Storage upload.
 - `/items/[id]` — Item overview, Smart Watching status, and live **Agent Activity** timeline.
-- `/matches` — Explainable match cards with High/Medium/Low confidence, green/amber attribute comparison, and *"Why not a higher score?"* notes.
+- `/matches` — Explainable match cards with High/Medium/Low confidence, green/amber attribute comparison, and _"Why not a higher score?"_ notes.
 - `/verify/[matchId]` — One-question-at-a-time verification wizard with privacy shield, 3-attempt temporary lock, and audit log.
 - `/handovers/[matchId]` — One-time QR handover code display/scanner, schedule coordinator, and Realtime chat.
 - `/admin` — Staff analytics (return rate, average recovery time, top categories, top locations) and manual overrides.

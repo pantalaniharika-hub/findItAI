@@ -1,6 +1,5 @@
 'use client';
 
-// Minimal ISO/IEC 18004 QR Code (Version 3-L, 29x29, Byte mode, max 53 bytes) SVG generator.
 const SIZE = 29;
 const DATA_BYTES = 55;
 const EC_BYTES = 15;
@@ -18,14 +17,14 @@ const GF_LOG = new Uint8Array(256);
   for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
 })();
 
-function gfMul(a, b) {
+function gfMul(a: number, b: number): number {
   return a === 0 || b === 0 ? 0 : GF_EXP[GF_LOG[a] + GF_LOG[b]];
 }
 
-function rsGenerator(degree) {
+function rsGenerator(degree: number): number[] {
   let poly = [1];
   for (let i = 0; i < degree; i++) {
-    const next = new Array(poly.length + 1).fill(0);
+    const next = new Array<number>(poly.length + 1).fill(0);
     for (let j = 0; j < poly.length; j++) {
       next[j] ^= poly[j];
       next[j + 1] ^= gfMul(poly[j], GF_EXP[i]);
@@ -35,7 +34,7 @@ function rsGenerator(degree) {
   return poly;
 }
 
-function rsEncode(data, ecCount) {
+function rsEncode(data: Uint8Array, ecCount: number): Uint8Array {
   const gen = rsGenerator(ecCount);
   const res = new Uint8Array(data.length + ecCount);
   res.set(data);
@@ -49,7 +48,7 @@ function rsEncode(data, ecCount) {
   return res.slice(data.length);
 }
 
-function placeFinder(grid, reserved, r0, c0) {
+function placeFinder(grid: Uint8Array[], reserved: boolean[][], r0: number, c0: number): void {
   for (let r = -1; r <= 7; r++) {
     for (let c = -1; c <= 7; c++) {
       const rr = r0 + r;
@@ -65,7 +64,7 @@ function placeFinder(grid, reserved, r0, c0) {
   }
 }
 
-function placeAlignment(grid, reserved, cr, cc) {
+function placeAlignment(grid: Uint8Array[], reserved: boolean[][], cr: number, cc: number): void {
   for (let r = -2; r <= 2; r++) {
     for (let c = -2; c <= 2; c++) {
       const dark = Math.abs(r) === 2 || Math.abs(c) === 2 || (r === 0 && c === 0);
@@ -75,14 +74,14 @@ function placeAlignment(grid, reserved, cr, cc) {
   }
 }
 
-function encodeQrMatrix(text) {
+function encodeQrMatrix(text: string): Uint8Array[] {
   const bytes = new TextEncoder().encode(text.slice(0, 53));
-  const bits = [];
-  const pushBits = (val, len) => {
+  const bits: number[] = [];
+  const pushBits = (val: number, len: number) => {
     for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
   };
 
-  pushBits(0b0100, 4); // Byte mode
+  pushBits(0b0100, 4);
   pushBits(bytes.length, 8);
   for (const b of bytes) pushBits(b, 8);
   pushBits(0, Math.min(4, DATA_BYTES * 8 - bits.length));
@@ -99,11 +98,11 @@ function encodeQrMatrix(text) {
 
   const ec = rsEncode(data, EC_BYTES);
   const allBytes = [...data, ...ec];
-  const bitStream = [];
+  const bitStream: number[] = [];
   for (const b of allBytes) for (let i = 7; i >= 0; i--) bitStream.push((b >> i) & 1);
 
   const grid = Array.from({ length: SIZE }, () => new Uint8Array(SIZE));
-  const reserved = Array.from({ length: SIZE }, () => new Array(SIZE).fill(false));
+  const reserved = Array.from({ length: SIZE }, () => new Array<boolean>(SIZE).fill(false));
 
   placeFinder(grid, reserved, 0, 0);
   placeFinder(grid, reserved, 0, SIZE - 7);
@@ -119,11 +118,9 @@ function encodeQrMatrix(text) {
   grid[SIZE - 8][8] = 1;
   reserved[SIZE - 8][8] = true;
 
-  // Format bits for EC Level L (01) + Mask 0 (000) -> 0x77c4 (15 bits MSB-first)
   const formatBits = 0x77c4;
   for (let i = 0; i < 15; i++) {
     const bit = (formatBits >> (14 - i)) & 1;
-    // Top-left horizontal + vertical strip around finder
     if (i < 6) {
       grid[8][i] = bit;
       reserved[8][i] = true;
@@ -141,7 +138,6 @@ function encodeQrMatrix(text) {
       reserved[14 - i][8] = true;
     }
 
-    // Bottom-left vertical + top-right horizontal copy
     if (i < 7) {
       grid[SIZE - 1 - i][8] = bit;
       reserved[SIZE - 1 - i][8] = true;
@@ -151,7 +147,6 @@ function encodeQrMatrix(text) {
     }
   }
 
-  // Zigzag module placement with Mask 0: (row + col) % 2 === 0
   let bitIdx = 0;
   let up = true;
   for (let col = SIZE - 1; col > 0; col -= 2) {
@@ -169,7 +164,8 @@ function encodeQrMatrix(text) {
   return grid;
 }
 
-export function QrCodeBox({ value, size = 164 }) {
+/** Renders a scannable Version 3-L QR Code SVG for a short token (`<= 53` bytes). */
+export function QrCodeBox({ value, size = 164 }: { value: string; size?: number }) {
   const matrix = encodeQrMatrix(value);
   return (
     <div className="inline-flex flex-col items-center rounded-card border border-line-subtle bg-white p-3 shadow-soft">
@@ -183,8 +179,10 @@ export function QrCodeBox({ value, size = 164 }) {
       >
         <rect x={-2} y={-2} width={SIZE + 4} height={SIZE + 4} fill="#FFFFFF" />
         {matrix.map((row, r) =>
-          row.map((cell, c) =>
-            cell ? <rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} fill="#0F172A" /> : null,
+          Array.from(row).map((cell, c) =>
+            cell ? (
+              <rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} fill="#0F172A" />
+            ) : null,
           ),
         )}
       </svg>

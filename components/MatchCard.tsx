@@ -1,4 +1,6 @@
+import React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   AlertTriangle,
   Calendar,
@@ -11,7 +13,40 @@ import {
 } from 'lucide-react';
 import { Badge, Card, Progress, cn } from '@/components/ui/primitives';
 
-function CircularScoreRing({ score }) {
+export interface MatchItemSummary {
+  id: string;
+  report_code: string;
+  title: string;
+  category: string;
+  description: string;
+  image_url: string | null;
+  location_text: string;
+  kept_location?: string | null;
+  event_time: string;
+  vision_json?: { object_type?: string } | null;
+  distinguishing_features?: string[];
+  owner_id: string;
+  status: string;
+}
+
+export interface MatchRecordView {
+  id: string;
+  score: number;
+  status: string;
+  explanation: string;
+  mismatches?: string[];
+  breakdown_json?: {
+    semanticVisualSimilarity?: number;
+    categoryCompatibility?: number;
+    locationProximity?: number;
+    timeProximity?: number;
+    distinguishingFeatures?: number;
+  };
+  lost_item: MatchItemSummary;
+  found_item: MatchItemSummary;
+}
+
+function CircularScoreRing({ score }: { score: number }) {
   const radius = 34;
   const circumference = 2 * Math.PI * radius;
   const clamped = Math.min(100, Math.max(0, score));
@@ -50,14 +85,20 @@ function CircularScoreRing({ score }) {
   );
 }
 
-function getConfidenceMeta(score) {
+function getConfidenceMeta(score: number): {
+  label: string;
+  variant: 'success' | 'accent' | 'warning';
+} {
   if (score >= 75) return { label: 'High Confidence', variant: 'success' };
   if (score >= 55) return { label: 'Medium Confidence', variant: 'accent' };
   return { label: 'Low Confidence', variant: 'warning' };
 }
 
-function buildWhyNotHigher(match, b) {
-  const reasons = [];
+function buildWhyNotHigher(
+  match: MatchRecordView,
+  b: NonNullable<MatchRecordView['breakdown_json']>,
+): string {
+  const reasons: string[] = [];
   if (Array.isArray(match.mismatches) && match.mismatches.length > 0) {
     reasons.push(...match.mismatches.slice(0, 2));
   }
@@ -85,9 +126,17 @@ function buildWhyNotHigher(match, b) {
   return uniqueReasons.slice(0, 3).join(' ');
 }
 
-export function MatchCard({ match, currentUserId }) {
+function MatchCardBase({
+  match,
+  currentUserId,
+}: {
+  match: MatchRecordView;
+  currentUserId: string;
+}) {
   const isLostOwner = match.lost_item.owner_id === currentUserId;
-  const isVerified = ['verified', 'handover_scheduled', 'returned', 'closed'].includes(match.status);
+  const isVerified = ['verified', 'handover_scheduled', 'returned', 'closed'].includes(
+    match.status,
+  );
   const b = match.breakdown_json ?? {};
   const confidence = getConfidenceMeta(Number(match.score ?? 0));
 
@@ -136,7 +185,6 @@ export function MatchCard({ match, currentUserId }) {
 
   return (
     <Card className="p-6 transition hover:shadow-elevated">
-      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line-subtle pb-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="primary">{match.status.replace('_', ' ')}</Badge>
@@ -164,14 +212,11 @@ export function MatchCard({ match, currentUserId }) {
               Verify Ownership
             </Link>
           ) : (
-            <span className="text-xs font-medium text-ink-muted">
-              Awaiting owner verification
-            </span>
+            <span className="text-xs font-medium text-ink-muted">Awaiting owner verification</span>
           )}
         </div>
       </div>
 
-      {/* Side-by-side cards + Circular Score Indicator */}
       <div className="mt-5 grid items-center gap-5 lg:grid-cols-12">
         <div className="rounded-card border border-line-subtle bg-surface-canvas p-4 lg:col-span-5">
           <Badge variant="primary" className="mb-3">
@@ -179,12 +224,16 @@ export function MatchCard({ match, currentUserId }) {
           </Badge>
           <div className="flex items-start gap-3.5">
             {match.lost_item.image_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={match.lost_item.image_url}
-                alt={match.lost_item.title}
-                className="h-16 w-16 shrink-0 rounded-control object-cover"
-              />
+              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-control bg-surface-muted">
+                <Image
+                  src={match.lost_item.image_url}
+                  alt={match.lost_item.title}
+                  fill
+                  sizes="64px"
+                  loading="lazy"
+                  className="object-cover"
+                />
+              </div>
             ) : (
               <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-control bg-surface-muted text-ink-muted">
                 <Package className="h-6 w-6" />
@@ -216,12 +265,16 @@ export function MatchCard({ match, currentUserId }) {
           </Badge>
           <div className="flex items-start gap-3.5">
             {match.found_item.image_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={match.found_item.image_url}
-                alt={match.found_item.title}
-                className="h-16 w-16 shrink-0 rounded-control object-cover"
-              />
+              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-control bg-surface-muted">
+                <Image
+                  src={match.found_item.image_url}
+                  alt={match.found_item.title}
+                  fill
+                  sizes="64px"
+                  loading="lazy"
+                  className="object-cover"
+                />
+              </div>
             ) : (
               <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-control bg-surface-muted text-ink-muted">
                 <Package className="h-6 w-6" />
@@ -244,7 +297,6 @@ export function MatchCard({ match, currentUserId }) {
         </div>
       </div>
 
-      {/* Attribute-by-Attribute Comparison (Green = Match, Amber = Mismatch/Partial) */}
       <div className="mt-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         {comparisonRows.map((row) => (
           <div
@@ -272,7 +324,6 @@ export function MatchCard({ match, currentUserId }) {
         ))}
       </div>
 
-      {/* Horizontal Scoring Factor Bars */}
       <div className="mt-6 space-y-3">
         {factors.map((f) => (
           <div key={f.label} className="grid items-center gap-2 sm:grid-cols-12">
@@ -287,7 +338,6 @@ export function MatchCard({ match, currentUserId }) {
         ))}
       </div>
 
-      {/* Highlighted AI Explanation & "Why not a higher score?" */}
       <div className="mt-6 space-y-3 rounded-card border border-brand-primary/20 bg-brand-primary/5 p-4">
         <div className="flex items-start gap-2.5">
           <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" />
@@ -307,3 +357,5 @@ export function MatchCard({ match, currentUserId }) {
     </Card>
   );
 }
+
+export const MatchCard = React.memo(MatchCardBase);

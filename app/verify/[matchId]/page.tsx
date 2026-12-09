@@ -14,18 +14,42 @@ import {
 } from 'lucide-react';
 import { Badge, Button, Card, Progress, Skeleton, useToast } from '@/components/ui/primitives';
 
+interface VerificationAuditEntry {
+  timestamp: string;
+  event: string;
+  attempt: number;
+  status: string;
+  summary?: string;
+}
+
+interface VerificationState {
+  id: string;
+  match_id: string;
+  questions: Array<{ id: string; prompt: string }>;
+  attempts: number;
+  max_attempts: number;
+  locked: boolean;
+  status: string;
+  last_result: {
+    passed?: boolean;
+    summary?: string;
+    lockUntil?: string | null;
+    auditLog?: VerificationAuditEntry[];
+  } | null;
+}
+
 export default function VerifyMatchPage() {
-  const params = useParams();
+  const params = useParams<{ matchId: string }>();
   const router = useRouter();
   const { pushToast } = useToast();
 
-  const [vr, setVr] = useState(null);
+  const [vr, setVr] = useState<VerificationState | null>(null);
   const [itemTitle, setItemTitle] = useState('');
   const [stepIdx, setStepIdx] = useState(0);
-  const [answers, setAnswers] = useState({});
+  const [answers, setAnswers] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     if (!params.matchId) return;
@@ -33,13 +57,17 @@ export default function VerifyMatchPage() {
     fetch(`/api/verifications/${params.matchId}`)
       .then(async (r) => {
         if (r.status === 401) throw new Error('UNAUTH');
-        const json = await r.json();
+        const json = (await r.json()) as {
+          verification: VerificationState;
+          match?: { lost_item?: { title?: string } };
+          error?: string;
+        };
         if (!r.ok) throw new Error(json.error || 'Failed to load verification');
         setVr(json.verification);
         setItemTitle(json.match?.lost_item?.title ?? 'Matched Item');
       })
       .catch((err) => {
-        if (err.message === 'UNAUTH') {
+        if (err instanceof Error && err.message === 'UNAUTH') {
           window.location.href = '/login';
           return;
         }
@@ -66,7 +94,11 @@ export default function VerifyMatchPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ answers: payload }),
       });
-      const json = await res.json();
+      const json = (await res.json()) as {
+        verification: VerificationState;
+        passed: boolean;
+        error?: string;
+      };
       if (!res.ok) throw new Error(json.error || 'Evaluation failed');
       setVr(json.verification);
       if (json.passed) {
@@ -142,7 +174,6 @@ export default function VerifyMatchPage() {
           </Badge>
         </div>
 
-        {/* Privacy Shield Note */}
         <div className="mt-5 flex items-start gap-2.5 rounded-control border border-brand-accent/25 bg-brand-accent/5 p-3.5 text-xs text-ink-secondary">
           <Lock className="mt-0.5 h-4 w-4 shrink-0 text-brand-accent" />
           <span>
@@ -196,7 +227,10 @@ export default function VerifyMatchPage() {
             </div>
 
             <div>
-              <label htmlFor="verify-answer" className="block text-base font-semibold text-ink-primary">
+              <label
+                htmlFor="verify-answer"
+                className="block text-base font-semibold text-ink-primary"
+              >
                 {currentQ.prompt}
               </label>
               <textarea
@@ -244,7 +278,6 @@ export default function VerifyMatchPage() {
         ) : null}
       </Card>
 
-      {/* Verification Audit Log */}
       {auditLog.length > 0 && (
         <Card className="p-5">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-ink-primary">
@@ -259,7 +292,7 @@ export default function VerifyMatchPage() {
               >
                 <div>
                   <span className="font-semibold text-ink-primary">
-                    {String(entry.event || 'event').replace(/_/g, ' ')}
+                    {entry.event.replace(/_/g, ' ')}
                   </span>
                   {entry.summary && <p className="mt-0.5 text-ink-muted">{entry.summary}</p>}
                 </div>

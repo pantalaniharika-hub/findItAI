@@ -1,5 +1,6 @@
 'use client';
 
+import type React from 'react';
 import { useEffect, useState } from 'react';
 import {
   Bell,
@@ -17,7 +18,18 @@ import {
 import { createClientOrNull } from '@/lib/supabase/client';
 import { Badge, Card, cn } from '@/components/ui/primitives';
 
-const AGENT_ICONS = {
+export interface AgentRunRow {
+  id: string;
+  agent_name: string;
+  input_summary: Record<string, unknown>;
+  output: Record<string, unknown> | null;
+  status: 'running' | 'completed' | 'failed';
+  error_message: string | null;
+  duration_ms: number | null;
+  created_at: string;
+}
+
+const AGENT_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   'Vision Agent': Eye,
   'Item Analysis Agent': FileSearch,
   'Matching Agent': ScanSearch,
@@ -37,12 +49,12 @@ const PRIVATE_KEYS = new Set([
   'owner_private_details',
 ]);
 
-function sanitizeTimelineEntries(obj) {
+function sanitizeTimelineEntries(obj: Record<string, unknown> | null | undefined) {
   if (!obj || typeof obj !== 'object') return [];
   return Object.entries(obj).filter(([k]) => !PRIVATE_KEYS.has(k.toLowerCase()));
 }
 
-function summarizeInput(inputSummary) {
+function summarizeInput(inputSummary: Record<string, unknown>): string {
   const safeEntries = sanitizeTimelineEntries(inputSummary);
   if (safeEntries.length === 0) return 'Triggered automatically by report pipeline.';
   return safeEntries
@@ -51,7 +63,7 @@ function summarizeInput(inputSummary) {
     .join(' · ');
 }
 
-function summarizeOutput(output) {
+function summarizeOutput(output: Record<string, unknown> | null): string {
   if (!output) return 'Waiting for structured output...';
   if (typeof output.summary === 'string') return output.summary;
   if (typeof output.canonical_description === 'string') return output.canonical_description;
@@ -76,8 +88,14 @@ function summarizeOutput(output) {
     .join(' · ');
 }
 
-export function AgentActivityTimeline({ itemId, initialRuns }) {
-  const [runs, setRuns] = useState(initialRuns);
+export function AgentActivityTimeline({
+  itemId,
+  initialRuns,
+}: {
+  itemId: string;
+  initialRuns: AgentRunRow[];
+}) {
+  const [runs, setRuns] = useState<AgentRunRow[]>(initialRuns);
 
   useEffect(() => {
     setRuns(initialRuns);
@@ -86,6 +104,7 @@ export function AgentActivityTimeline({ itemId, initialRuns }) {
   useEffect(() => {
     const supabase = createClientOrNull();
     if (!supabase) return;
+
     const channel = supabase
       .channel(`agent-runs-${itemId}-${crypto.randomUUID()}`)
       .on(
@@ -99,13 +118,16 @@ export function AgentActivityTimeline({ itemId, initialRuns }) {
         async () => {
           const { data } = await supabase
             .from('agent_runs')
-            .select('id, agent_name, input_summary, output, status, error_message, duration_ms, created_at')
+            .select(
+              'id, agent_name, input_summary, output, status, error_message, duration_ms, created_at',
+            )
             .eq('item_id', itemId)
             .order('created_at', { ascending: true });
-          if (data) setRuns(data);
+          if (data) setRuns(data as AgentRunRow[]);
         },
       )
       .subscribe();
+
     return () => {
       supabase.removeChannel(channel);
     };

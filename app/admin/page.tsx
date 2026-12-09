@@ -4,24 +4,45 @@ import { useCallback, useEffect, useState } from 'react';
 import { BarChart3, Clock, MapPin, Shield, TrendingUp } from 'lucide-react';
 import { Badge, Card, Progress, Skeleton, useToast } from '@/components/ui/primitives';
 
+interface AdminPayload {
+  stats: {
+    totalReports: number;
+    lostCount: number;
+    foundCount: number;
+    totalMatches: number;
+    returnedCount: number;
+    returnRate: number;
+    avgRecoveryHours: number | null;
+    topCategories: Array<{ category: string; count: number; pct: number }>;
+    topLocations: Array<{ location: string; count: number; pct: number }>;
+  };
+  matches: Array<{
+    id: string;
+    score: number;
+    status: string;
+    lost_item?: { title?: string } | null;
+    found_item?: { title?: string } | null;
+  }>;
+}
+
 export default function AdminPage() {
   const { pushToast } = useToast();
-  const [data, setData] = useState(null);
+  const [data, setData] = useState<AdminPayload | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     setLoading(true);
     fetch('/api/admin')
       .then(async (r) => {
         if (r.status === 401) throw new Error('UNAUTH');
-        const json = await r.json();
+        const json = (await r.json()) as AdminPayload & { error?: string };
         if (!r.ok) throw new Error(json.error || 'Admin access denied');
         return json;
       })
       .then(setData)
       .catch((err) => {
-        if (err.message === 'UNAUTH') {
+        if (err instanceof Error && err.message === 'UNAUTH') {
           window.location.href = '/login';
           return;
         }
@@ -34,13 +55,13 @@ export default function AdminPage() {
     load();
   }, [load]);
 
-  const handleOverride = async (matchId, status) => {
+  const handleOverride = async (matchId: string, status: string) => {
     const res = await fetch('/api/admin', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ matchId, status }),
     });
-    const json = await res.json();
+    const json = (await res.json()) as { error?: string };
     if (!res.ok) {
       pushToast({ title: 'Override failed', description: json.error, type: 'error' });
       return;
@@ -88,7 +109,6 @@ export default function AdminPage() {
         </div>
       </div>
 
-      {/* Key Metrics */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Card className="p-5">
           <p className="text-xs font-medium text-ink-muted">Total Reports</p>
@@ -133,14 +153,13 @@ export default function AdminPage() {
         </Card>
       </div>
 
-      {/* Category & Location Charts */}
       <div className="grid gap-6 md:grid-cols-2">
         <Card className="p-6">
           <h2 className="flex items-center gap-2 text-base font-semibold text-ink-primary">
             <BarChart3 className="h-4 w-4 text-brand-primary" />
             Top Categories
           </h2>
-          {(!stats.topCategories || stats.topCategories.length === 0) ? (
+          {stats.topCategories.length === 0 ? (
             <p className="mt-4 text-xs text-ink-muted">No reports submitted yet.</p>
           ) : (
             <div className="mt-4 space-y-3">
@@ -164,7 +183,7 @@ export default function AdminPage() {
             <MapPin className="h-4 w-4 text-brand-accent" />
             Top Campus / Space Locations
           </h2>
-          {(!stats.topLocations || stats.topLocations.length === 0) ? (
+          {stats.topLocations.length === 0 ? (
             <p className="mt-4 text-xs text-ink-muted">No location data recorded yet.</p>
           ) : (
             <div className="mt-4 space-y-3">
@@ -210,7 +229,7 @@ export default function AdminPage() {
                   aria-label="Manual status override"
                   value={m.status}
                   onChange={(e) => handleOverride(m.id, e.target.value)}
-                  className="saas-input w-full py-1.5 text-xs sm:w-48"
+                  className="saas-input w-48 py-1.5 text-xs"
                 >
                   <option value="candidate">candidate</option>
                   <option value="verifying">verifying</option>

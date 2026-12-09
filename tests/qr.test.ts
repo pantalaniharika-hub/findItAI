@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { createOneTimeHandoverCode, verifyOneTimeHandoverCode } from '../lib/qr';
+import { describe, expect, it } from 'vitest';
+import { createOneTimeHandoverCode, verifyOneTimeHandoverCode } from '@/lib/qr';
 
 describe('one-time QR handover verification', () => {
   it('generates deterministic bound code and validates raw & URL payloads', () => {
