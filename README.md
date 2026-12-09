@@ -8,6 +8,16 @@ A real, production-oriented Next.js 14+ (App Router, JavaScript) & Supabase appl
 
 ---
 
+## Tech Stack
+
+- **Framework & UI:** Next.js 14+ (App Router, JavaScript `.js` / `.jsx`), React 18, Tailwind CSS, Lucide React icons
+- **Backend & Database:** Supabase PostgreSQL, `pgvector` (HNSW semantic search), Row Level Security (RLS), Supabase Storage (`item-images`), Supabase Realtime
+- **Authentication:** Supabase Auth (`@supabase/ssr`, `@supabase/supabase-js`) with Google OAuth & Email/Password
+- **AI & Validation:** Google Gemini (`gemini-2.5-flash` & `gemini-embedding-001`), Zod schemas
+- **Testing & Deployment:** Vitest, ESLint (`next lint`), Vercel
+
+---
+
 ## Architecture
 
 ```mermaid
