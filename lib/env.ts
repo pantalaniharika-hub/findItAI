@@ -1,15 +1,4 @@
-/** Supported lost & found item categories across forms, validation, and AI matching. */
-export const ITEM_CATEGORIES = [
-  'Electronics',
-  'ID Cards',
-  'Wallets',
-  'Bags',
-  'Books',
-  'Keys',
-  'Accessories',
-  'Clothing',
-  'Other',
-];
+export { ITEM_CATEGORIES, type ItemCategory } from '@/lib/config/constants';
 
 /**
  * Reads public Supabase settings safe for both browser and Node.js server code.
@@ -33,7 +22,7 @@ export function getPublicSupabaseEnv() {
 }
 
 /**
- * Reads server-only Node.js secrets and API keys (never import or use secrets in browser code).
+ * Reads server-only Node.js secrets and API keys (never import secrets in browser code).
  */
 export function getServerEnv() {
   const { url, anonKey } = getPublicSupabaseEnv();
@@ -46,12 +35,16 @@ export function getServerEnv() {
     geminiEmbeddingModel: (process.env.GEMINI_EMBEDDING_MODEL || 'gemini-embedding-001').trim(),
     resendApiKey: (process.env.RESEND_API_KEY || '').trim(),
     resendFromEmail: (process.env.RESEND_FROM_EMAIL || 'FindIt AI <onboarding@resend.dev>').trim(),
-    appUrl: (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').trim(),
+    appUrl: (
+      process.env.APP_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      'http://localhost:3000'
+    ).trim(),
   };
 }
 
 /**
- * Reports which backend integrations (Supabase, Gemini, Resend) are configured in this environment.
+ * Reports which backend integrations (Supabase, Gemini, Resend) are configured.
  */
 export function getIntegrationReadiness() {
   const pub = getPublicSupabaseEnv();

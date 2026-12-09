@@ -4,7 +4,7 @@ import { getServerEnv } from '@/lib/env';
 /**
  * Generates an unforgeable one-time QR handover code bound to a specific handover and match.
  */
-export function createOneTimeHandoverCode(handoverId, matchId) {
+export function createOneTimeHandoverCode(handoverId: string, matchId: string): string {
   if (typeof window !== 'undefined') {
     throw new Error('QR handover secrets can only be generated server-side.');
   }
@@ -22,10 +22,13 @@ export function createOneTimeHandoverCode(handoverId, matchId) {
 /**
  * Validates a scanned or entered one-time QR code using constant-time comparison.
  */
-export function verifyOneTimeHandoverCode(handoverId, matchId, candidateCode) {
+export function verifyOneTimeHandoverCode(
+  handoverId: string,
+  matchId: string,
+  candidateCode: string,
+): boolean {
   if (!candidateCode || typeof candidateCode !== 'string') return false;
   let normalized = candidateCode.trim().toUpperCase();
-  // Support scanning either raw `FINDIT-QR-...` or a URL containing `?qr=FINDIT-QR-...`
   if (normalized.includes('QR=')) {
     const match = normalized.match(/QR=(FINDIT-QR-[A-F0-9]{12})/);
     if (match) normalized = match[1];
