@@ -111,6 +111,13 @@ export default function ItemDetailPage() {
           </div>
         </div>
 
+        {item.status === 'open' && (<div className="mt-5 flex items-start gap-2.5 rounded-control border border-brand-accent/25 bg-brand-accent/5 p-3.5 text-xs text-ink-secondary">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-brand-accent"/>
+            <span>
+              <strong>Smart Watching Active:</strong> No match crossed threshold yet, so this report remains open and will automatically match and notify you when a new {item.type === 'lost' ? 'found' : 'lost'} report arrives.
+            </span>
+          </div>)}
+
         <div className="mt-6 grid gap-6 md:grid-cols-12">
           <div className="md:col-span-5">
             {item.image_url ? (

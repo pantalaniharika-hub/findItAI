@@ -116,40 +116,106 @@ export function AppChrome({ children }) {
         { href: '/notifications', label: 'Notifications', icon: Bell, badge: unreadCount },
         ...(role === 'admin' ? [{ href: '/admin', label: 'Admin', icon: Shield }] : []),
     ];
-    if (isPublicPage) {
-        const publicNavLinks = [
+    const initials = (userName || userEmail || 'U').slice(0, 2).toUpperCase();
+
+    // 1. Before Sign-In Navbar (public visitor shell on `/` or `/login` when logged out)
+    if (isPublicPage && !userEmail) {
+        const beforeSignInLinks = [
             { href: '/', label: 'Home' },
             { href: '/#how-it-works', label: 'How It Works' },
             { href: '/#agents', label: 'AI Agents' },
-            { href: '/report/lost', label: 'Report Lost' },
-            { href: '/report/found', label: 'Report Found' },
         ];
         return (<div className="flex min-h-screen flex-col bg-surface-canvas text-ink-primary">
         <header className="sticky top-0 z-40 border-b border-line-subtle bg-surface-card/90 backdrop-blur-md">
           <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-            <BrandLogo href={userEmail ? '/dashboard' : '/'}/>
+            <BrandLogo href="/"/>
 
-            <nav aria-label="Public top navigation" className="hidden items-center gap-1 md:flex">
-              {publicNavLinks.map((item) => (<Link key={item.href} href={item.href} className={cn('rounded-control px-3 py-2 text-sm font-medium transition-colors', pathname === item.href
+            <nav aria-label="Before sign-in navigation" className="hidden items-center gap-1 md:flex">
+              {beforeSignInLinks.map((item) => (<Link key={item.href} href={item.href} className={cn('rounded-control px-3 py-2 text-sm font-medium transition-colors', pathname === item.href
                     ? 'bg-brand-primary/10 text-brand-primary'
                     : 'text-ink-secondary hover:bg-surface-muted hover:text-ink-primary')}>
                   {item.label}
                 </Link>))}
             </nav>
 
-            <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-3">
               <ThemeToggle />
-              {!userEmail && (<Link href="/login" className="hidden h-10 items-center rounded-control border border-line-subtle bg-surface-card px-4 text-sm font-medium text-ink-primary transition hover:bg-surface-muted sm:inline-flex">
-                  Sign In
-                </Link>)}
-              <Link href={userEmail ? '/dashboard' : '/login'} className="inline-flex h-10 items-center rounded-control bg-brand-primary px-4 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-primaryHover">
-                {userEmail ? 'Open Dashboard' : 'Get Started'}
+              <Link href="/login" className="hidden h-10 items-center rounded-control border border-line-subtle bg-surface-card px-4 text-sm font-medium text-ink-primary transition hover:bg-surface-muted sm:inline-flex">
+                Sign In
+              </Link>
+              <Link href="/login" className="inline-flex h-10 items-center rounded-control bg-brand-primary px-3.5 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-primaryHover sm:px-4">
+                Get Started
               </Link>
             </div>
           </div>
 
-          <nav aria-label="Mobile quick navigation" className="flex items-center gap-1 overflow-x-auto border-t border-line-subtle px-4 py-2 md:hidden">
-            {publicNavLinks.map((item) => (<Link key={item.href} href={item.href} className="shrink-0 rounded-control px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-surface-muted hover:text-ink-primary">
+          <nav aria-label="Mobile before sign-in navigation" className="flex items-center gap-1 overflow-x-auto border-t border-line-subtle px-4 py-2 md:hidden">
+            {beforeSignInLinks.map((item) => (<Link key={item.href} href={item.href} className="shrink-0 rounded-control px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-surface-muted hover:text-ink-primary">
+                {item.label}
+              </Link>))}
+            <Link href="/login" className="shrink-0 rounded-control px-2.5 py-1 text-xs font-medium text-brand-primary hover:bg-surface-muted sm:hidden">
+              Sign In
+            </Link>
+          </nav>
+        </header>
+        <main className="flex-1">{children}</main>
+        <footer className="border-t border-line-subtle bg-surface-card py-8">
+          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-xs text-ink-muted sm:flex-row sm:px-6 lg:px-8">
+            <p>© {new Date().getFullYear()} FindIt AI — Lost Items. Found Connections.</p>
+            <p>Supabase PostgreSQL + pgvector · Google Gemini · Next.js</p>
+          </div>
+        </footer>
+      </div>);
+    }
+
+    // 2. After Sign-In Top Navbar on public landing page (`/`) when authenticated
+    if (isPublicPage && userEmail) {
+        return (<div className="flex min-h-screen flex-col bg-surface-canvas text-ink-primary">
+        <header className="sticky top-0 z-40 border-b border-line-subtle bg-surface-card/90 backdrop-blur-md">
+          <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+            <BrandLogo href="/dashboard"/>
+
+            <nav aria-label="After sign-in navigation" className="hidden items-center gap-1 lg:flex">
+              {navLinks.map((item) => {
+                const active = pathname === item.href;
+                return (<Link key={item.href} href={item.href} className={cn('rounded-control px-3 py-2 text-sm font-medium transition-colors', active
+                        ? 'bg-brand-primary/10 text-brand-primary'
+                        : 'text-ink-secondary hover:bg-surface-muted hover:text-ink-primary')}>
+                    {item.label}
+                  </Link>);
+            })}
+            </nav>
+
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <ThemeToggle />
+
+              <Link href="/notifications" className="relative inline-flex h-9 w-9 items-center justify-center rounded-control border border-line-subtle bg-surface-card text-ink-secondary hover:bg-surface-muted hover:text-ink-primary" aria-label="Notifications">
+                <Bell className="h-4 w-4"/>
+                {unreadCount > 0 && (<span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-brand-primary text-[10px] font-bold text-white">
+                    {unreadCount}
+                  </span>)}
+              </Link>
+
+              <Link href="/dashboard" className="flex items-center gap-2 rounded-full border border-line-subtle bg-surface-card py-1 pl-1 pr-3">
+                {avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={avatarUrl} alt={userName ?? 'User avatar'} className="h-7 w-7 rounded-full object-cover"/>) : (<div className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-primary text-xs font-bold text-white">
+                    {initials}
+                  </div>)}
+                <span className="hidden max-w-[120px] truncate text-xs font-medium text-ink-primary sm:block">
+                  {userName}
+                </span>
+              </Link>
+
+              <button type="button" onClick={handleSignOut} className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line-subtle bg-surface-card px-3 text-xs font-medium text-ink-secondary transition hover:bg-status-error/10 hover:text-status-error">
+                <LogOut className="h-3.5 w-3.5"/>
+                <span className="hidden sm:inline">Sign Out</span>
+              </button>
+            </div>
+          </div>
+
+          <nav aria-label="Mobile after sign-in navigation" className="flex items-center gap-1 overflow-x-auto border-t border-line-subtle px-4 py-2 lg:hidden">
+            {navLinks.map((item) => (<Link key={item.href} href={item.href} className="shrink-0 rounded-control px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-surface-muted hover:text-ink-primary">
                 {item.label}
               </Link>))}
           </nav>
@@ -163,7 +229,6 @@ export function AppChrome({ children }) {
         </footer>
       </div>);
     }
-    const initials = (userName || userEmail || 'U').slice(0, 2).toUpperCase();
     return (<div className="flex min-h-screen bg-surface-canvas text-ink-primary">
       {/* Desktop Left Sidebar */}
       <aside className="hidden w-64 shrink-0 border-r border-line-subtle bg-surface-card md:flex md:flex-col md:justify-between">

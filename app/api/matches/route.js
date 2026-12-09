@@ -12,8 +12,8 @@ export async function GET() {
             .from('matches')
             .select(`
         *,
-        lost_item:items!matches_lost_item_id_fkey(id, report_code, title, category, description, image_url, location_text, event_time, owner_id, status),
-        found_item:items!matches_found_item_id_fkey(id, report_code, title, category, description, image_url, location_text, kept_location, event_time, owner_id, status)
+        lost_item:items!matches_lost_item_id_fkey(id, report_code, title, category, description, image_url, location_text, event_time, vision_json, distinguishing_features, owner_id, status),
+        found_item:items!matches_found_item_id_fkey(id, report_code, title, category, description, image_url, location_text, kept_location, event_time, vision_json, distinguishing_features, owner_id, status)
       `)
             .order('score', { ascending: false });
         if (error) {
